@@ -5,7 +5,7 @@ Detecta los mandos y escribe su mapeo en cada emulador.
 
 Estado: **fases 0 a 6 hechas (2026-12-10).** Adaptadores: RetroArch, MAME
 (y sus copias), Dolphin, DuckStation, PPSSPP, PCSX2, Supermodel, Flycast,
-yuzu y Xenia. 120 pruebas automaticas.
+yuzu y Xenia. 121 pruebas automaticas.
 
 ## Recapitulacion: que hay hecho
 
@@ -56,7 +56,7 @@ orden y "Mapear en todos los emuladores".
 | --- | --- | --- |
 | RetroArch | `autoconfig\<driver>\<mando>.cfg` y `retroarch.cfg` | listo. Escribe el indice de cada jugador y su mapeo en `retroarch.cfg` |
 | MAME y sus copias | `ctrlr\kinhan.cfg` y `ctrlr kinhan` en `mame.ini` | listo. Escribe en cada copia con `mame.ini`: `MAME`, `MAME - Fullscreen`, `Mame 0.184` |
-| Dolphin | `User\Config\GCPadNew.ini` (secciones `[GCPad1..4]`) | listo, solo mandos DInput |
+| Dolphin | `User\Config\GCPadNew.ini` (secciones `[GCPad1..4]`) | listo. Usa el backend SDL (`Device = SDL/<indice>/<nombre>`): asi dos mandos iguales no comparten jugador |
 | DuckStation | `settings.ini` (secciones `[Pad1..4]`) | listo. Usa el indice real de SDL del mando |
 | PPSSPP | `memstick\PSP\SYSTEM\controls.ini` | listo. Anade el mando sin borrar el teclado. `10-*` = mando generico, `20-*` = XInput. Incluye la palanca (`An.*`) |
 | PCSX2 | `inis\PAD.ini` | listo. LilyPad: `Binding N=uid, puerto, comando, ...`. Las dos palancas. Antes hay que abrir PCSX2 una vez con el mando conectado |
@@ -142,7 +142,8 @@ Ese orden se aplica de tres formas, segun el emulador:
   Xbox y el driver `xinput` no ve los genericos. Con los dos tipos conectados
   a la vez, RetroArch solo puede con uno. La ventana lo avisa y ofrece cambiar
   el driver.
-- **Dolphin** solo se configura para mandos DInput.
+- **Dolphin** se escribe con nombres de SDL. Si SDL no ve el mando, se usa el
+  nombre de DirectInput y dos mandos iguales no se pueden separar.
 - **yuzu**: dos mandos iguales tienen el mismo GUID y no se pueden separar.
 - **PCSX2** necesita abrirse una vez con el mando conectado para que LilyPad
   cree su seccion en `PAD.ini`.

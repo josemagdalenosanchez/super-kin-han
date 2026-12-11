@@ -4,12 +4,14 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from kinhan.emulators.dolphin import DolphinAdapter
 from kinhan.emulators.duckstation import DuckStationAdapter
 from kinhan.emulators.mame import MAMEAdapter
 from kinhan.mapping import pad_bindings
 from kinhan.pads.model import Binding, PadInfo
+from kinhan.sdl import SdlPad
 
 PAD = PadInfo(uid="hid:1", kind="hid", name="Wireless Gamepad",
               vendor_id=0x057E, product_id=0x2009, slot=1, buttons=16,
@@ -102,6 +104,24 @@ class DolphinTests(Base):
         # GCPad1 cambia; GCPad2 (sin mando) se queda como estaba.
         self.assertNotIn("Device = DInput/0/Viejo\n", text)
         self.assertIn("Device = DInput/0/Viejo2", text)
+
+    def test_dos_mandos_iguales_usan_indices_de_sdl(self):
+        second = PadInfo(uid="hid:2", kind="hid", name="Wireless Gamepad",
+                         vendor_id=0x057E, product_id=0x2009, slot=2,
+                         buttons=16, axes=5, has_hat=True, driver="dinput",
+                         model_key="hid:prueba")
+        pads = [PAD, second]
+        bindings = {pad.uid: pad_bindings(pad, LEARNED) for pad in pads}
+        adapter = DolphinAdapter(self.install)
+        with mock.patch("kinhan.emulators.dolphin.sdl.find_pad",
+                        side_effect=[SdlPad(index=0, name="Wireless Gamepad"),
+                                     SdlPad(index=2, name="Wireless Gamepad")]):
+            adapter.write_pads(pads, bindings)
+        text = self.cfg.read_text(encoding="utf-8")
+        self.assertIn("Device = SDL/0/Wireless Gamepad", text)
+        self.assertIn("Device = SDL/2/Wireless Gamepad", text)
+        self.assertIn("Main Stick/Up = `Left Y-`", text)
+        self.assertIn("D-Pad/Up = `Pad N`", text)
 
     def test_xinput_pad_se_salta(self):
         xbox = PadInfo(uid="xinput:0", kind="xinput", name="Xbox", slot=1,
