@@ -167,14 +167,16 @@ def _query(sdl) -> list[SdlPad] | None:
 
 
 def find_pad(pad: PadInfo, search_root: Path,
-             taken: set[int] | None = None) -> SdlPad | None:
+             taken: set[int] | None = None,
+             pads: list[SdlPad] | None = None) -> SdlPad | None:
     """El mando de SDL que corresponde a un mando detectado por HID.
 
     `taken` son los indices de SDL que ya usa otro mando. Dos mandos iguales
     tienen el mismo VID/PID y el mismo nombre: sin esto los dos cogian el
-    primer indice y un mando movia a dos jugadores.
+    primer indice y un mando movia a dos jugadores. `pads` evita volver a
+    preguntar a SDL cuando la lista ya se tiene.
     """
-    pads = list_pads(search_root)
+    pads = list_pads(search_root) if pads is None else pads
     for candidate in pads:
         if taken and candidate.index in taken:
             continue
