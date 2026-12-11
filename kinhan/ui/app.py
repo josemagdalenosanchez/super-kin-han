@@ -1,12 +1,13 @@
 """Ventana: lista de mandos, prueba de botones y escritura del mapeo."""
 from __future__ import annotations
 
+import threading
 import time
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from .. import padorder
+from .. import padorder, padreset
 from ..discovery import find_arcade_root, scan, write_report
 from ..emulators.retroarch import default_bindings
 from ..emulators.registry import find_installed
@@ -67,6 +68,7 @@ class App(tk.Tk):
         self._selected_uid: str | None = None
         self._build()
         self.detector.start()
+        self.after(300, self._startup_reset)
         self.after(80, self._tick)
         self.protocol("WM_DELETE_WINDOW", self._close)
 
@@ -80,6 +82,8 @@ class App(tk.Tk):
         ttk.Button(top, text="Buscar disco", command=self._find_disk).pack(side="left")
         ttk.Button(top, text="Escanear (Fase 0)",
                    command=self._scan_disk).pack(side="left", padx=4)
+        ttk.Button(top, text="Reiniciar mandos",
+                   command=self._hard_reset).pack(side="left", padx=4)
 
         body = ttk.Frame(self, padding=(8, 0))
         body.pack(fill="both", expand=True)
@@ -126,6 +130,54 @@ class App(tk.Tk):
     def _log(self, text: str) -> None:
         self.log_text.insert("end", text + "\n")
         self.log_text.see("end")
+
+    # --- reinicio de los mandos ----------------------------------------
+    def _startup_reset(self) -> None:
+        """Cierra y vuelve a abrir los mandos al entrar en la aplicacion.
+
+        Un programa que se cerro mal o un driver a medias deja el mando
+        cogido. Cerrar las asas y abrirlas otra vez lo libera sin tocar
+        Windows ni pedir permiso.
+        """
+        threading.Thread(target=self._reset_worker, name="reset",
+                         daemon=True).start()
+
+    def _reset_worker(self) -> None:
+        self.detector.stop()
+        time.sleep(0.6)
+        self.detector.start()
+        time.sleep(0.8)
+        pads = self._pads()
+        if pads:
+            text = ("Mandos reiniciados al abrir: "
+                    + ", ".join(f"{pad.info.name} ({pad.info.slot})" for pad in pads))
+        else:
+            text = ("Mandos reiniciados, pero no veo ninguno. Pulsa "
+                    "Reiniciar mandos para que Windows los apague y encienda.")
+        self.after(0, lambda: self._log(text))
+
+    def _hard_reset(self) -> None:
+        if not messagebox.askyesno(
+                "Reiniciar mandos",
+                "Windows pedira permiso y apagara y encendera los mandos "
+                "conectados. ¿Seguir?"):
+            return
+        self._log("Reiniciando los mandos en Windows...")
+
+        def worker() -> None:
+            ok, text = padreset.hard_restart()
+            if ok:
+                self.detector.stop()
+                time.sleep(1.5)
+                self.detector.start()
+                time.sleep(0.8)
+                pads = self._pads()
+                text += " Ahora veo " + (", ".join(
+                    f"{pad.info.name} ({pad.info.slot})" for pad in pads)
+                    or "ningun mando")
+            self.after(0, lambda: self._log(text))
+
+        threading.Thread(target=worker, name="reset-hard", daemon=True).start()
 
     def _pads(self) -> list[PadSnapshot]:
         """Mandos en el orden elegido por el usuario (jugador 1 primero)."""

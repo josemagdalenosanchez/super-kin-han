@@ -153,6 +153,10 @@ Ese orden se aplica de tres formas, segun el emulador:
   ve los mandos de Switch, y DirectInput los nombra igual. En la 5.0 se escribe
   el nombre de DirectInput y la ventana avisa de que los dos jugadores usan el
   mismo mando.
+- **Mandos que dejan de responder**: al abrir la aplicacion se cierran y se
+  vuelven a abrir los mandos, sin tocar Windows. Si sigue sin ir, el boton
+  **Reiniciar mandos** apaga y enciende los dispositivos HID del mando; pide
+  permiso a Windows (UAC). No toca los servicios de Bluetooth.
 - **yuzu**: dos mandos iguales tienen el mismo GUID y no se pueden separar.
 - **PCSX2** necesita abrirse una vez con el mando conectado para que LilyPad
   cree su seccion en `PAD.ini`.
