@@ -166,14 +166,24 @@ def _query(sdl) -> list[SdlPad] | None:
     return pads
 
 
-def find_pad(pad: PadInfo, search_root: Path) -> SdlPad | None:
-    """El mando de SDL que corresponde a un mando detectado por HID."""
+def find_pad(pad: PadInfo, search_root: Path,
+             taken: set[int] | None = None) -> SdlPad | None:
+    """El mando de SDL que corresponde a un mando detectado por HID.
+
+    `taken` son los indices de SDL que ya usa otro mando. Dos mandos iguales
+    tienen el mismo VID/PID y el mismo nombre: sin esto los dos cogian el
+    primer indice y un mando movia a dos jugadores.
+    """
     pads = list_pads(search_root)
     for candidate in pads:
+        if taken and candidate.index in taken:
+            continue
         if (pad.vendor_id and candidate.vendor == pad.vendor_id
                 and candidate.product == pad.product_id):
             return candidate
     for candidate in pads:
+        if taken and candidate.index in taken:
+            continue
         if candidate.name.strip().lower() == pad.name.strip().lower():
             return candidate
     return None

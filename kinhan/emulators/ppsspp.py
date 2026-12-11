@@ -55,23 +55,26 @@ class PPSSPPAdapter(EmulatorAdapter):
     def can_map(self, pad: PadInfo) -> bool:
         return True
 
-    def device_id(self, player: int, pad: PadInfo) -> int:
+    def device_id(self, player: int, pad: PadInfo,
+                  taken: set[int] | None = None) -> int:
         """10..19 = mandos genericos; 20..23 = XInput.
 
         PPSSPP numera los mandos genericos por su indice de SDL, no por el
         sitio en la lista. Se pregunta a SDL; si no responde, se usa el
-        sitio en la lista.
+        sitio en la lista. `taken` evita que dos mandos iguales cojan el
+        mismo indice.
         """
         if pad.kind == "xinput":
             return 20 + min(player - 1, 3)
-        mapped = sdl.find_pad(pad, self.install_dir.parent)
+        mapped = sdl.find_pad(pad, self.install_dir.parent, taken)
         if mapped is not None and 0 <= mapped.index < 10:
             return 10 + mapped.index
         return 10 + min(player - 1, 9)
 
     def codes_for(self, player: int, pad: PadInfo,
-                  bindings: dict[str, Binding]) -> dict[str, str]:
-        device = self.device_id(player, pad)
+                  bindings: dict[str, Binding],
+                  device: int | None = None) -> dict[str, str]:
+        device = self.device_id(player, pad) if device is None else device
         result: dict[str, str] = {}
         for name, key in ACTION_KEYS.items():
             number = button_number(bindings, name)
@@ -104,9 +107,13 @@ class PPSSPPAdapter(EmulatorAdapter):
                     bindings: dict[str, dict[str, Binding]],
                     original: list[str]) -> list[str]:
         wanted: dict[str, list[str]] = {}
+        taken: set[int] = set()
         for player, pad in enumerate(pads[:4], start=1):
             mapping = bindings.get(pad.uid) or pad_bindings(pad)
-            for key, token in self.codes_for(player, pad, mapping).items():
+            device = self.device_id(player, pad, taken)
+            if 10 <= device < 20:
+                taken.add(device - 10)
+            for key, token in self.codes_for(player, pad, mapping, device).items():
                 wanted.setdefault(key, []).append(token)
         result: list[str] = []
         seen: set[str] = set()

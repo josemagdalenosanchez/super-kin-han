@@ -280,15 +280,17 @@ class RetroArchAdapter(EmulatorAdapter):
         lines = read_lines(source)
         devices = dinput.list_devices()
         values: dict[str, str] = {}
+        taken: set[int] = set()
         for player, pad, mapping in players:
             values.update(player_binding_keys(player, mapping))
-            index = dinput.device_index(pad, devices)
+            index = dinput.device_index(pad, devices, taken)
             if index is None:
                 self.notes.append(
                     f"{pad.name}: no encuentro el mando en la lista de DirectInput "
                     f"de Windows. Se queda el indice de jugador que ya tenia "
                     f"retroarch.cfg; conecta el mando y vuelve a mapear.")
                 continue
+            taken.add(index)
             values[f"input_player{player}_joypad_index"] = str(index)
         new_lines = update_player_block(lines, values)
         if not new_lines or new_lines == lines:
@@ -302,12 +304,15 @@ class RetroArchAdapter(EmulatorAdapter):
                      bindings: dict[str, dict[str, Binding]]) -> str:
         devices = dinput.list_devices()
         chunks: list[str] = []
+        taken: set[int] = set()
         for position, pad in enumerate(pads[:MAX_PLAYERS], start=1):
             if not self.can_map(pad):
                 continue
             player = pad.slot or position
             mapping = bindings.get(pad.uid) or default_bindings(pad)
-            index = dinput.device_index(pad, devices)
+            index = dinput.device_index(pad, devices, taken)
+            if index is not None:
+                taken.add(index)
             head = f"Jugador {player}: {pad.name}"
             head += (f"  ->  indice DirectInput {index}" if index is not None
                      else "  ->  indice DirectInput: no encontrado")

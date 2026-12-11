@@ -5,7 +5,7 @@ Detecta los mandos y escribe su mapeo en cada emulador.
 
 Estado: **fases 0 a 6 hechas (2026-12-10).** Adaptadores: RetroArch, MAME
 (y sus copias), Dolphin, DuckStation, PPSSPP, PCSX2, Supermodel, Flycast,
-yuzu y Xenia. 118 pruebas automaticas.
+yuzu y Xenia. 120 pruebas automaticas.
 
 ## Recapitulacion: que hay hecho
 

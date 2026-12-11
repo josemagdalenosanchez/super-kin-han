@@ -108,12 +108,15 @@ class DuckStationAdapter(EmulatorAdapter):
         note = self.capacity_note(pads, 4)
         if note:
             self.skipped.append(note)
+        taken: set[int] = set()
         for player, pad in enumerate(pads[:4], start=1):
             mapping = bindings.get(pad.uid) or pad_bindings(pad)
             # DuckStation nombra el mando con su indice de SDL. Se pregunta
             # a SDL: el sitio en la lista del programa no siempre coincide.
-            mapped = sdl.find_pad(pad, self.install_dir.parent)
+            mapped = sdl.find_pad(pad, self.install_dir.parent, taken)
             index = mapped.index if mapped is not None else None
+            if index is not None:
+                taken.add(index)
             if index is None:
                 self.notes.append(
                     f"{pad.name}: SDL no da su indice; se usa el sitio en la lista.")

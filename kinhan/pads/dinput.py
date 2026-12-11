@@ -131,9 +131,17 @@ def list_devices() -> list[DInputDevice]:
             for index, item in enumerate(devices)]
 
 
-def device_index(pad: PadInfo, devices: list[DInputDevice]) -> int | None:
-    """Sitio del mando en la lista de DirectInput, o None si no esta."""
+def device_index(pad: PadInfo, devices: list[DInputDevice],
+                 taken: set[int] | None = None) -> int | None:
+    """Sitio del mando en la lista de DirectInput, o None si no esta.
+
+    `taken` son los indices que ya usa otro mando. Dos mandos iguales tienen
+    el mismo VID/PID y el mismo nombre, asi que sin esto los dos cogian el
+    primer indice: el jugador 2 movia el mando del jugador 1.
+    """
     for device in devices:
+        if taken and device.index in taken:
+            continue
         if device.matches(pad):
             return device.index
     return None

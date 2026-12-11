@@ -14,6 +14,7 @@ from kinhan.emulators.registry import mame_copies
 from kinhan.mapping import fits_pad, pad_bindings
 from kinhan.pads.dinput import DInputDevice, device_index
 from kinhan.pads.model import Binding, PadInfo
+from kinhan import sdl
 from kinhan.sdl import SdlPad
 
 WIRELESS = PadInfo(uid="hid:wireless", kind="hid", name="Wireless Gamepad",
@@ -43,6 +44,19 @@ class DInputOrderTests(unittest.TestCase):
     def test_unknown_pad(self):
         pad = PadInfo(uid="x", kind="hid", name="Mando raro", slot=1)
         self.assertIsNone(device_index(pad, fake_devices()))
+
+    def test_two_equal_pads_take_two_indices(self):
+        devices = [
+            DInputDevice(index=0, name="Wireless Gamepad",
+                         vendor_id=0x057E, product_id=0x2009),
+            DInputDevice(index=1, name="Wireless Gamepad",
+                         vendor_id=0x057E, product_id=0x2009),
+        ]
+        first = device_index(WIRELESS, devices)
+        second = device_index(WIRELESS, devices, {first})
+        third = device_index(WIRELESS, devices, {first, second})
+        self.assertEqual((first, second), (0, 1))
+        self.assertIsNone(third)
 
 
 class PlayerConfigTests(unittest.TestCase):
@@ -122,6 +136,20 @@ class RetroArchMultiPadTests(unittest.TestCase):
         text = self.cfg.read_text(encoding="utf-8")
         self.assertIn('input_player1_joypad_index = "0"', text)
         self.assertTrue(any("DirectInput" in note for note in adapter.notes))
+
+
+class SdlEqualPadsTests(unittest.TestCase):
+    def test_two_equal_pads_take_two_sdl_indices(self):
+        pads = [
+            SdlPad(index=0, name="Wireless Gamepad", vendor=0x057E, product=0x2009),
+            SdlPad(index=2, name="Wireless Gamepad", vendor=0x057E, product=0x2009),
+        ]
+        with mock.patch("kinhan.sdl.list_pads", return_value=pads):
+            first = sdl.find_pad(WIRELESS, Path("."))
+            second = sdl.find_pad(WIRELESS, Path("."), {first.index})
+            third = sdl.find_pad(WIRELESS, Path("."), {first.index, second.index})
+        self.assertEqual((first.index, second.index), (0, 2))
+        self.assertIsNone(third)
 
 
 class DuckStationIndexTests(unittest.TestCase):
