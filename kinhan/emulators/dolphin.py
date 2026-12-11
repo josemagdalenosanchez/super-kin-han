@@ -88,7 +88,17 @@ class DolphinAdapter(EmulatorAdapter):
     def device_string(self, pad: PadInfo, devices: list[sdl.SdlPad],
                       numbers: dict[int, int],
                       taken: set[int]) -> tuple[str, int | None]:
-        """Nombre del mando para Dolphin, y su indice de SDL si lo hay."""
+        """Nombre del mando para Dolphin, y su indice de SDL si lo hay.
+
+        Dolphin 5.0 lleva una SDL vieja que no ve los mandos de Switch, asi
+        que solo la version nueva usa SDL. Con la 5.0 se escribe el nombre
+        de DirectInput, que es el unico que le llega.
+        """
+        if not self.modern:
+            self.skipped.append(
+                f"{pad.name}: Dolphin 5.0 no separa dos mandos que se llaman "
+                f"igual; los dos jugadores usan el mismo")
+            return f"DInput/0/{pad.name}", None
         mapped = sdl.find_pad(pad, self.install_dir.parent,
                               taken, pads=devices)
         if mapped is None:
@@ -119,18 +129,17 @@ class DolphinAdapter(EmulatorAdapter):
             key = f"D-Pad/{name.capitalize()}"
             letter = HAT_LETTERS[name]
             if binding.kind == "hat":
-                if not sdl_backend:
-                    lines.append(f"{key} = `Hat 0 {letter}`")
-                elif self.modern:
+                if sdl_backend and self.modern:
                     lines.append(f"{key} = `Pad {letter}`")
                 else:
                     lines.append(f"{key} = `Hat 0 {letter}`")
             elif binding.kind == "btn":
                 lines.append(f"{key} = `Button {binding.index}`")
-        sticks = STICKS_OLD
         if sdl_backend and self.modern:
             sticks = STICKS_NEW
-        elif not sdl_backend:
+        elif sdl_backend:
+            sticks = STICKS_OLD
+        else:
             sticks = {
                 "Main Stick/Up": "Axis Y-", "Main Stick/Down": "Axis Y+",
                 "Main Stick/Left": "Axis X-", "Main Stick/Right": "Axis X+",

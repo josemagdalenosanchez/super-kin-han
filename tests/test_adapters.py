@@ -112,6 +112,7 @@ class DolphinTests(Base):
                          model_key="hid:prueba")
         pads = [PAD, second]
         bindings = {pad.uid: pad_bindings(pad, LEARNED) for pad in pads}
+        (self.install / "Qt6Core.dll").write_bytes(b"")
         adapter = DolphinAdapter(self.install)
         seen = [SdlPad(index=0, name="Wireless Gamepad"),
                 SdlPad(index=2, name="Wireless Gamepad")]
@@ -123,8 +124,18 @@ class DolphinTests(Base):
         text = self.cfg.read_text(encoding="utf-8")
         self.assertIn("Device = SDL/0/Wireless Gamepad", text)
         self.assertIn("Device = SDL/1/Wireless Gamepad", text)
-        self.assertIn("Main Stick/Up = `Axis 1-`", text)
-        self.assertIn("D-Pad/Up = `Hat 0 N`", text)
+        self.assertIn("Main Stick/Up = `Left Y+`", text)
+        self.assertIn("D-Pad/Up = `Pad N`", text)
+
+    def test_dolphin_5_usa_dinput_y_avisa(self):
+        adapter = DolphinAdapter(self.install)
+        with mock.patch("kinhan.emulators.dolphin.sdl.find_pad",
+                        return_value=SdlPad(index=0, name="Wireless Gamepad")):
+            adapter.write_pads([PAD], bindings_for())
+        text = self.cfg.read_text(encoding="utf-8")
+        self.assertIn("Device = DInput/0/Wireless Gamepad", text)
+        self.assertIn("Main Stick/Up = `Axis Y-`", text)
+        self.assertTrue(any("5.0 no separa" in note for note in adapter.skipped))
 
     def test_dolphin_nuevo_usa_otros_nombres(self):
         (self.install / "Qt6Core.dll").write_bytes(b"")

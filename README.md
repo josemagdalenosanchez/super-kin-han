@@ -5,7 +5,7 @@ Detecta los mandos y escribe su mapeo en cada emulador.
 
 Estado: **fases 0 a 6 hechas (2026-12-10).** Adaptadores: RetroArch, MAME
 (y sus copias), Dolphin, DuckStation, PPSSPP, PCSX2, Supermodel, Flycast,
-yuzu y Xenia. 122 pruebas automaticas.
+yuzu y Xenia. 123 pruebas automaticas.
 
 ## Recapitulacion: que hay hecho
 
@@ -142,10 +142,11 @@ Ese orden se aplica de tres formas, segun el emulador:
   Xbox y el driver `xinput` no ve los genericos. Con los dos tipos conectados
   a la vez, RetroArch solo puede con uno. La ventana lo avisa y ofrece cambiar
   el driver.
-- **Dolphin** se escribe con nombres de SDL. Si SDL no ve el mando, se usa el
-  nombre de DirectInput y dos mandos iguales no se pueden separar. La version
-  nueva de Dolphin se reconoce por el archivo `Qt6Core.dll`; sin el, se usan
-  los nombres de la 5.0 (`Button N`, `Axis N`, `Hat 0 N`).
+- **Dolphin**: la version nueva (con `Qt6Core.dll`) separa dos mandos iguales
+  con `Device = SDL/<numero>/<nombre>`. La 5.0 no puede: su SDL es vieja y no
+  ve los mandos de Switch, y DirectInput los nombra igual. En la 5.0 se escribe
+  el nombre de DirectInput y la ventana avisa de que los dos jugadores usan el
+  mismo mando.
 - **yuzu**: dos mandos iguales tienen el mismo GUID y no se pueden separar.
 - **PCSX2** necesita abrirse una vez con el mando conectado para que LilyPad
   cree su seccion en `PAD.ini`.
