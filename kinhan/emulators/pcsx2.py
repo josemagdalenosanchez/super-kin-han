@@ -13,6 +13,7 @@ import re
 from pathlib import Path
 
 from ..mapping import button_number, pad_bindings
+from ..pads import dinput
 from ..pads.model import Binding, PadInfo
 from ..safeio import WriteResult, write_with_backup
 from .base import EmulatorAdapter
@@ -27,6 +28,10 @@ DEADZONE = 13172
 # Prefijo del uid segun la API del dispositivo. LilyPad lo escribe asi:
 # 0x0004xxxx = DirectInput, 0x0020xxxx = XInput, 0x0003xxxx = raw.
 UID_BY_API = {1: 0x0004, 2: 0x0002, 3: 0x0003, 4: 0x0020}
+
+# API de las secciones que son mandos de verdad: DirectInput y XInput.
+# Las de teclado y raton (2 y 3) no se tocan nunca.
+PAD_APIS = (1, 4)
 
 # D-pad como hat (POV), segun InputManager.h de LilyPad:
 #   uid = UID_POV_<dir> | (POV << 16) | id del hat
@@ -53,6 +58,14 @@ STICK_COMMANDS = (
 
 SECTION = re.compile(r"^\[(.+?)\]\s*$")
 BINDING_LINE = re.compile(r"^Binding\s+(\d+)\s*=\s*(.+)$", re.IGNORECASE)
+DEVICE_NAME = re.compile(r"^Device\s+(\d+)$", re.IGNORECASE)
+GUID_TEXT = re.compile(
+    r"^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-"
+    r"[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$")
+# PCSX2 escribe estos archivos en ANSI (cp1252), no en UTF-8.
+CONFIG_ENCODING = "cp1252"
+# Prefijo que LilyPad pone delante del nombre en los mandos DirectInput.
+DINPUT_PREFIX = "DX "
 
 
 def _section_bounds(lines: list[str], name: str) -> tuple[int, int] | None:
@@ -95,6 +108,107 @@ def find_device_section(lines: list[str], pad: PadInfo) -> str | None:
     """La primera seccion [Device N] de este mando."""
     found = find_device_sections(lines, pad)
     return found[0] if found else None
+
+
+def fit_cp1252(text: str) -> str:
+    """Deja el texto en lo que admite el archivo ANSI de PCSX2."""
+    return text.encode(CONFIG_ENCODING, errors="replace").decode(CONFIG_ENCODING)
+
+
+def device_sections(lines: list[str]) -> list[tuple[str, dict[str, str], int, int]]:
+    """Las secciones [Device N]: (nombre, claves, linea inicial, linea final)."""
+    found: list[tuple[str, dict[str, str], int, int]] = []
+    name = ""
+    keys: dict[str, str] = {}
+    start = 0
+    for index, line in enumerate(lines):
+        match = SECTION.match(line.strip())
+        if match:
+            if name:
+                found.append((name, keys, start, index))
+            name = match.group(1) if DEVICE_NAME.match(match.group(1)) else ""
+            keys = {}
+            start = index
+            continue
+        if name and "=" in line:
+            key, _, value = line.partition("=")
+            keys[key.strip().lower()] = value.strip()
+    if name:
+        found.append((name, keys, start, len(lines)))
+    return found
+
+
+def is_guid(text: str) -> bool:
+    return bool(GUID_TEXT.match(text or ""))
+
+
+def gui_display_name(keys: dict[str, str]) -> str:
+    return keys.get("display name", "")
+
+
+def same_name(display: str, pad: PadInfo) -> bool:
+    """El nombre de la seccion es el de este mando (con o sin prefijo DX)."""
+    value = display.strip().lower()
+    if value.startswith(DINPUT_PREFIX.lower()):
+        value = value[len(DINPUT_PREFIX):]
+    wanted = pad.name.strip().lower()
+    if not value or not wanted:
+        return False
+    return value == wanted or wanted in value or value in wanted
+
+
+def set_key(lines: list[str], section: str, key: str, value: str) -> list[str]:
+    """Pone una clave dentro de una seccion, sin tocar lo demas."""
+    bounds = _section_bounds(lines, section)
+    if bounds is None:
+        return lines
+    start, end = bounds
+    for index in range(start + 1, end):
+        line = lines[index]
+        if "=" in line and line.split("=", 1)[0].strip().lower() == key.lower():
+            out = list(lines)
+            out[index] = f"{key}={value}"
+            return out
+    out = list(lines)
+    # Antes de las primeras lineas Binding, como hace LilyPad.
+    insert = end
+    for index in range(start + 1, end):
+        if lines[index].strip().lower().startswith(("binding", "ff binding")):
+            insert = index
+            break
+    out.insert(insert, f"{key}={value}")
+    return out
+
+
+def add_device_section(lines: list[str], device: dinput.DInputDevice
+                       ) -> tuple[list[str], str]:
+    """Crea la seccion [Device N] de un mando que PCSX2 todavia no tiene.
+
+    PCSX2 solo apunta un mando cuando lo ve al abrirse. Si el segundo mando
+    de un par igual se conecta despues, no aparece nunca y el jugador 2 se
+    queda sin mando. La seccion se puede escribir desde aqui: LilyPad la lee
+    al arrancar.
+    """
+    numbers = []
+    for name, _keys, _start, _end in device_sections(lines):
+        match = DEVICE_NAME.match(name)
+        if match:
+            numbers.append(int(match.group(1)))
+    section = f"Device {max(numbers, default=-1) + 1}"
+    out = list(lines)
+    while out and not out[-1].strip():
+        out.pop()
+    if out:
+        out.append("")
+    out.extend([
+        f"[{section}]",
+        f"Display Name={DINPUT_PREFIX}{device.name}",
+        f"Instance ID={device.instance_guid}",
+        f"Product ID={device.product_guid}",
+        "API=1",
+        "Type=3",
+    ])
+    return out, section
 
 
 def parse_binding(line: str) -> list[str] | None:
@@ -149,6 +263,32 @@ def replace_ds2(lines: list[str], section: str, new_lines: list[str]) -> list[st
     return lines[:start + 1] + renumber_bindings(body) + lines[end:]
 
 
+def strip_unused_pads(lines: list[str], keep: set[str]) -> tuple[list[str], list[str]]:
+    """Quita el mapeo de PlayStation de los mandos que no juegan.
+
+    PCSX2 tiene dos puertos. Si un tercer mando (o uno viejo que ya no se
+    usa) conserva su mapeo en un puerto, mueve al jugador de ese puerto a la
+    vez que el mando bueno. Por eso se limpia.
+    """
+    removed: list[str] = []
+    for name, keys, start, end in reversed(device_sections(lines)):
+        if name in keep:
+            continue
+        try:
+            api = int(keys.get("api", "0"))
+        except ValueError:
+            api = 0
+        if api not in PAD_APIS:
+            continue
+        body = lines[start + 1:end]
+        kept = [line for line in body if binding_padtype(line) != PADTYPE_DS2]
+        if len(kept) == len(body):
+            continue
+        lines = (lines[:start + 1] + renumber_bindings(kept) + lines[end:])
+        removed.append(f"{name} ({keys.get('display name', '')})")
+    return lines, removed
+
+
 def uid_prefix(lines: list[str], section: str) -> int:
     """Prefijo del uid: se copia de una linea Binding del propio mando.
 
@@ -184,9 +324,18 @@ class PCSX2Adapter(EmulatorAdapter):
     systems = ("PlayStation 2",)
     exe_name = "pcsx2.exe"
 
-    def __init__(self, install_dir: Path) -> None:
+    def __init__(self, install_dir: Path, devices: list | None = None) -> None:
         super().__init__(install_dir)
         self.skipped: list[str] = []
+        self.notes: list[str] = []
+        # None = preguntar a DirectInput (lo normal). Una lista = pruebas.
+        self._devices = devices
+
+    @property
+    def devices(self) -> list:
+        if self._devices is not None:
+            return list(self._devices)
+        return dinput.list_devices()
 
     def config_files(self) -> list[Path]:
         return [self.config_path]
@@ -244,23 +393,70 @@ class PCSX2Adapter(EmulatorAdapter):
                     f"0, 0, {DEADZONE}, 1, {PADTYPE_DS2}")
         return out
 
+    def locate_section(self, lines: list[str], pad: PadInfo,
+                       device, used: list[str]) -> tuple[list[str], str | None, str]:
+        """Seccion [Device N] de este mando. La crea si no existe.
+
+        Orden de busqueda:
+        1. Por Instance ID (el GUID del aparato): es el unico dato que distingue
+           dos mandos iguales.
+        2. Por nombre y Product ID, si el GUID cambia al reconectar; se
+           actualiza el Instance ID en vez de crear otro apartado.
+        3. Si no hay ninguno, se crea el apartado con los datos del mando.
+        """
+        sections = device_sections(lines)
+        guid = getattr(device, "instance_guid", "") if device else ""
+        model = getattr(device, "product_guid", "") if device else ""
+        if is_guid(guid):
+            for name, keys, _start, _end in sections:
+                if name in used:
+                    continue
+                if keys.get("instance id", "").upper() == guid.upper():
+                    return lines, name, ""
+        for name, keys, _start, _end in sections:
+            if name in used:
+                continue
+            if not same_name(gui_display_name(keys), pad):
+                continue
+            stored_model = keys.get("product id", "")
+            if model and is_guid(stored_model) and stored_model.upper() != model.upper():
+                continue
+            if is_guid(guid):
+                lines = set_key(lines, name, "Instance ID", guid)
+                if model:
+                    lines = set_key(lines, name, "Product ID", model)
+            return lines, name, ""
+        if device is None or not is_guid(guid):
+            return lines, None, ""
+        lines, section = add_device_section(lines, device)
+        return lines, section, (
+            f"PCSX2 no tenia apartado para {device.name}; lo he creado "
+            f"({section}).")
+
     def build_lines(self, pads: list[PadInfo],
                     bindings: dict[str, dict[str, Binding]],
-                    original: list[str]) -> tuple[list[str], list[str]]:
+                    original: list[str],
+                    devices: list | None = None) -> tuple[list[str], list[str]]:
         """Devuelve las lineas nuevas y la lista de mapeos no posibles."""
         result = list(original)
         missing: list[str] = []
         used: list[str] = []
+        taken: set[int] = set()
+        available = self.devices if devices is None else list(devices)
         for player, pad in enumerate(pads[:2], start=1):
-            sections = [name for name in find_device_sections(result, pad)
-                        if name not in used]
-            if not sections:
+            device = dinput.device_for(pad, available, taken) if available else None
+            if device is not None:
+                taken.add(device.index)
+            result, section, note = self.locate_section(result, pad, device, used)
+            if note:
+                self.notes.append(note)
+            if section is None:
                 missing.append(
-                    f"{pad.name}: PCSX2 todavia no conoce este mando (o no "
-                    "tiene otra seccion libre para un segundo mando igual). "
-                    "Abre PCSX2 una vez con el mando conectado y repite.")
+                    f"{pad.name}: DirectInput no da un mando para el jugador "
+                    f"{player} (o PCSX2 no tiene otro apartado libre para un "
+                    "segundo mando igual). Conecta el mando y repite; si "
+                    "sigue, abre PCSX2 una vez con los mandos conectados.")
                 continue
-            section = sections[0]
             used.append(section)
             mapping = bindings.get(pad.uid) or pad_bindings(pad)
             prefix = uid_prefix(result, section)
@@ -268,16 +464,30 @@ class PCSX2Adapter(EmulatorAdapter):
             # es el jugador 1 (puerto 0).
             new_bindings = self.binding_lines(player - 1, pad, mapping, prefix)
             result = replace_ds2(result, section, new_bindings)
+        # Solo se limpia si de verdad se mapeo algun mando: si no se
+        # reconocio ninguno, es un fallo de deteccion y no se toca nada.
+        removed: list[str] = []
+        if used:
+            result, removed = strip_unused_pads(result, set(used))
+        for item in removed:
+            self.notes.append(
+                f"Quitado el mapeo de PlayStation de {item}: no es jugador 1 "
+                "ni 2 y movia un puerto a la vez que su mando.")
         return result, missing
 
     def write_pads(self, pads: list[PadInfo],
                    bindings: dict[str, dict[str, Binding]],
                    target_dir: Path | None = None) -> list[WriteResult]:
         self.skipped = []
+        self.notes = []
+        busy = self.busy_note()
+        if busy:
+            self.skipped.append(busy)
+            return []
         note = self.capacity_note(pads, 2)
         if note:
             self.skipped.append(note)
-        lines = read_lines(self.config_path)
+        lines = read_lines(self.config_path, encoding=CONFIG_ENCODING)
         if not lines:
             self.skipped.append("No encuentro el archivo PAD.ini de PCSX2.")
             return []
@@ -288,28 +498,28 @@ class PCSX2Adapter(EmulatorAdapter):
         path = (Path(target_dir) / self.config_path.name
                 if target_dir else self.config_path)
         return [write_with_backup(
-            path, "\n".join(result) + "\n",
-            note="KINHAN Pad Manager: mandos de PlayStation 2 (PCSX2/LilyPad).")]
+            path, fit_cp1252("\n".join(result) + "\n"),
+            note="KINHAN Pad Manager: mandos de PlayStation 2 (PCSX2/LilyPad).",
+            encoding=CONFIG_ENCODING)]
 
     def preview_text(self, pads: list[PadInfo],
                      bindings: dict[str, dict[str, Binding]]) -> str:
-        lines = read_lines(self.config_path)
+        lines = read_lines(self.config_path, encoding=CONFIG_ENCODING)
         if not lines:
             return ""
         chunks = []
         _edits, missing = self.build_lines(pads, bindings, lines)
+        available = self.devices
+        taken: set[int] = set()
         for player, pad in enumerate(pads[:2], start=1):
-            sections = find_device_sections(lines, pad)
-            if player - 1 >= len(sections):
-                continue
-            section = sections[player - 1]
-            mapping = bindings.get(pad.uid) or pad_bindings(pad)
-            prefix = uid_prefix(lines, section)
-            chunks.append(
-                f"{section} ({pad.name}) -> jugador {player} (puerto {player - 1})\n"
-                + "\n".join(
-                    self.binding_lines(player - 1, pad, mapping, prefix)))
-        text = "\n\n".join(chunks) or "(sin cambios)"
+            device = dinput.device_for(pad, available, taken) if available else None
+            if device is not None:
+                taken.add(device.index)
+            found = (f"{device.name} ({device.instance_guid})" if device
+                     else "sin dispositivo DirectInput")
+            chunks.append(f"jugador {player} (puerto {player - 1}): {pad.name} "
+                          f"-> {found}")
+        text = "\n".join(chunks) or "(sin cambios)"
         text += ("\n\nLos demas tipos de mando y el force feedback de la "
                  "seccion no se tocan.")
         if missing:

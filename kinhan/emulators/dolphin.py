@@ -212,6 +212,10 @@ class DolphinAdapter(EmulatorAdapter):
                    bindings: dict[str, dict[str, Binding]],
                    target_dir: Path | None = None) -> list[WriteResult]:
         self.skipped = []
+        busy = self.busy_note()
+        if busy:
+            self.skipped.append(busy)
+            return []
         note = self.capacity_note(pads, 4)
         if note:
             self.skipped.append(note)

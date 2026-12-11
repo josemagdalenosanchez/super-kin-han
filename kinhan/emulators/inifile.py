@@ -5,9 +5,10 @@ import re
 from pathlib import Path
 
 
-def read_lines(path: Path) -> list[str]:
+def read_lines(path: Path, encoding: str = "utf-8-sig") -> list[str]:
+    """Lineas del archivo. Algunos emuladores lo guardan en ANSI (cp1252)."""
     try:
-        return path.read_text(encoding="utf-8-sig", errors="replace").splitlines()
+        return path.read_text(encoding=encoding, errors="replace").splitlines()
     except OSError:
         return []
 

@@ -6,7 +6,7 @@ from pathlib import Path
 
 from ..pads.model import Binding, PadInfo
 from ..safeio import WriteResult
-from ..wininfo import file_version
+from ..wininfo import file_version, process_running
 
 
 class EmulatorAdapter(ABC):
@@ -71,6 +71,17 @@ class EmulatorAdapter(ABC):
 
     def can_map(self, pad: PadInfo) -> bool:
         return True
+
+    def busy_note(self) -> str | None:
+        """Aviso si el emulador esta abierto.
+
+        Guarda su configuracion al cerrar, asi que un mapeo escrito ahora se
+        pierde. Es mejor no escribir y decirlo.
+        """
+        if not self.exe_name or not process_running(self.exe_name):
+            return None
+        return (f"{self.title} esta abierto. Cierralo y repite: al cerrar, "
+                f"{self.title} guarda su configuracion y pierde el mapeo nuevo.")
 
     def capacity_note(self, pads: list[PadInfo], limit: int) -> str | None:
         """Aviso si hay mas mandos que jugadores. Asi ninguno se pierde en silencio."""

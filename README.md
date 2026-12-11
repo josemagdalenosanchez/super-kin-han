@@ -59,7 +59,7 @@ orden y "Mapear en todos los emuladores".
 | Dolphin | `User\Config\GCPadNew.ini` (secciones `[GCPad1..4]`) | listo. Usa el backend SDL (`Device = SDL/<numero>/<nombre>`), donde el numero cuenta los mandos que se llaman igual: asi dos mandos iguales no comparten jugador. Los nombres de boton y eje cambian entre Dolphin 5.0 y el nuevo; se eligen solos |
 | DuckStation | `settings.ini` (secciones `[Pad1..4]`) | listo. Usa el indice real de SDL del mando |
 | PPSSPP | `memstick\PSP\SYSTEM\controls.ini` | listo. Anade el mando sin borrar el teclado. `10-*` = mando generico, `20-*` = XInput. Incluye la palanca (`An.*`) |
-| PCSX2 | `inis\PAD.ini` | listo. LilyPad: `Binding N=uid, puerto, comando, ...`. Las dos palancas. Antes hay que abrir PCSX2 una vez con el mando conectado |
+| PCSX2 | `inis\PAD.ini` | listo. LilyPad: `Binding N=uid, puerto, comando, ...`. Las dos palancas. El mando se reconoce por su `Instance ID` y, si PCSX2 no tiene apartado para el, se crea |
 | Supermodel | `Config\Supermodel.ini` (seccion `[ Global ]`) | listo. Cambia solo las claves `Input...`; deja el teclado y el resto del archivo |
 | Flycast | `mappings\SDL_<mando>.cfg` | listo. Pregunta su nombre y sus botones a `SDL2.dll` |
 | yuzu | `user\config\qt-config.ini` (secciones `player_N`) | listo. Usa el GUID del mando y los botones de SDL |
@@ -132,6 +132,14 @@ Ese orden se aplica de tres formas, segun el emulador:
 - En PCSX2 el mando toma el puerto de su sitio en la lista. Solo cambia el
   mapeo DualShock 2; el teclado, los otros tipos de mando y el force feedback
   se quedan igual.
+- En PCSX2 cada mando se reconoce por el `Instance ID` de DirectInput, no por
+  el nombre: los dos mandos de Switch se llaman igual. Si PCSX2 no tiene
+  apartado `[Device N]` para un mando (pasa cuando se conecta despues de
+  abrirlo), lo crea la aplicacion. Si un mando cambia de `Instance ID` al
+  reconectar, corrige el apartado en vez de crear otro. Los mandos que no son
+  jugador 1 ni 2 pierden su mapeo de DualShock 2: si no, moverian el puerto a
+  la vez que el mando bueno. Y no escribe nada si PCSX2 esta abierto, porque al
+  cerrar guardaria su propio archivo y perderia el mapeo.
 - Escribe el perfil de cada mando en RetroArch:
   `autoconfig\<driver>\<mando>.cfg`, con copia de respaldo con fecha.
 - Un error en un emulador no para los demas: lo anota y sigue.
@@ -158,8 +166,8 @@ Ese orden se aplica de tres formas, segun el emulador:
   **Reiniciar mandos** apaga y enciende los dispositivos HID del mando; pide
   permiso a Windows (UAC). No toca los servicios de Bluetooth.
 - **yuzu**: dos mandos iguales tienen el mismo GUID y no se pueden separar.
-- **PCSX2** necesita abrirse una vez con el mando conectado para que LilyPad
-  cree su seccion en `PAD.ini`.
+- **PCSX2** ya no necesita abrirse con el mando conectado: la aplicacion crea
+  el apartado `[Device N]` que falte. Solo hace falta tener PCSX2 cerrado.
 - **Project64, Demul, MESS, VisualBoyAdvance-M**: pendientes por lo explicado
   en la tabla. Los sistemas que van por ellos no reciben mapeo.
 

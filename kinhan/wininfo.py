@@ -2,9 +2,27 @@
 from __future__ import annotations
 
 import ctypes
+import subprocess
 from pathlib import Path
 
 version = ctypes.WinDLL("version")
+
+
+def process_running(exe_name: str) -> bool:
+    """Si el programa esta abierto ahora mismo.
+
+    Casi todos los emuladores guardan su configuracion al cerrar: escribir
+    mientras estan abiertos pierde el cambio. Mejor no escribir y avisar.
+    """
+    if not exe_name:
+        return False
+    try:
+        out = subprocess.run(
+            ["tasklist", "/FI", f"IMAGENAME eq {exe_name}", "/NH"],
+            capture_output=True, text=True, timeout=10).stdout.lower()
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return exe_name.lower() in out
 
 
 def file_version(path: Path) -> str:

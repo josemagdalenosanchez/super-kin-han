@@ -38,6 +38,20 @@ class DIDEVICEINSTANCEW(ctypes.Structure):
     ]
 
 
+def guid_text(guid) -> str:
+    """GUID como lo escribe LilyPad: EAC70420-9DFE-11EF-8002-444553540000."""
+    try:
+        ole32 = ctypes.windll.ole32
+        ole32.StringFromGUID2.argtypes = [ctypes.POINTER(GUID),
+                                         wintypes.LPWSTR, ctypes.c_int]
+        buffer = ctypes.create_unicode_buffer(64)
+        if ole32.StringFromGUID2(ctypes.byref(guid), buffer, 64) <= 0:
+            return ""
+        return buffer.value.strip("{}").upper()
+    except (AttributeError, OSError):
+        return ""
+
+
 @dataclass(frozen=True)
 class DInputDevice:
     """Un mando en la lista de DirectInput."""
@@ -47,6 +61,8 @@ class DInputDevice:
     product: str = ""
     vendor_id: int = 0
     product_id: int = 0
+    instance_guid: str = ""    # identidad estable (PAD.ini: Instance ID)
+    product_guid: str = ""     # modelo (PAD.ini: Product ID)
 
     def matches(self, pad: PadInfo) -> bool:
         if (pad.vendor_id and self.vendor_id and self.product_id
@@ -114,6 +130,8 @@ def list_devices() -> list[DInputDevice]:
                 "product": info.tszProductName,
                 "vendor": vendor,
                 "product_id": product,
+                "instance": guid_text(info.guidInstance),
+                "model": guid_text(info.guidProduct),
             })
             return True
 
@@ -127,8 +145,24 @@ def list_devices() -> list[DInputDevice]:
     return [DInputDevice(index=index, name=item["name"],
                          product=item["product"],
                          vendor_id=item["vendor"],
-                         product_id=item["product_id"])
+                         product_id=item["product_id"],
+                         instance_guid=item["instance"],
+                         product_guid=item["model"])
             for index, item in enumerate(devices)]
+
+
+def device_for(pad: PadInfo, devices: list[DInputDevice],
+               taken: set[int] | None = None) -> DInputDevice | None:
+    """El dispositivo de DirectInput que es este mando, o None.
+
+    `taken` evita que dos mandos iguales cojan el mismo dispositivo.
+    """
+    for device in devices:
+        if taken and device.index in taken:
+            continue
+        if device.matches(pad):
+            return device
+    return None
 
 
 def device_index(pad: PadInfo, devices: list[DInputDevice],
