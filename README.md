@@ -143,7 +143,13 @@ Ese orden se aplica de tres formas, segun el emulador:
   a la vez, RetroArch solo puede con uno. La ventana lo avisa y ofrece cambiar
   el driver.
 - **Dolphin**: la version nueva (con `Qt6Core.dll`) separa dos mandos iguales
-  con `Device = SDL/<numero>/<nombre>`. La 5.0 no puede: su SDL es vieja y no
+  con `Device = SDL/<numero>/<nombre>`. Ese numero no es el indice del mando:
+  cuenta los mandos que se llaman igual, en el orden en que los ve Dolphin.
+  Para que coincida, el programa pregunta a SDL3 (`kinhan/sdl3.py`), la misma
+  libreria que usa Dolphin. SDL3 va en `tools/sdl3/SDL3.dll`, que no se sube al
+  repositorio: sin esa DLL se usan los numeros de SDL2 y la ventana avisa de
+  que pueden no coincidir. Los botones se escriben por nombre (`Button E`,
+  `Start`, `Shoulder L`, `Pad N`), no por numero. La 5.0 no puede: su SDL es vieja y no
   ve los mandos de Switch, y DirectInput los nombra igual. En la 5.0 se escribe
   el nombre de DirectInput y la ventana avisa de que los dos jugadores usan el
   mismo mando.

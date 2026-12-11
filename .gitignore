@@ -13,3 +13,6 @@ data/_kinhan_backup/
 
 # Informe que genera "kinhan discover"
 emuladores.encontrados.md
+
+# Libreria opcional para numerar los mandos como Dolphin
+tools/sdl3/SDL3.dll

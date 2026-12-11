@@ -12,6 +12,7 @@ from kinhan.emulators.mame import MAMEAdapter
 from kinhan.mapping import pad_bindings
 from kinhan.pads.model import Binding, PadInfo
 from kinhan.sdl import SdlPad
+from kinhan.sdl3 import Sdl3Pad
 
 PAD = PadInfo(uid="hid:1", kind="hid", name="Wireless Gamepad",
               vendor_id=0x057E, product_id=0x2009, slot=1, buttons=16,
@@ -114,18 +115,22 @@ class DolphinTests(Base):
         bindings = {pad.uid: pad_bindings(pad, LEARNED) for pad in pads}
         (self.install / "Qt6Core.dll").write_bytes(b"")
         adapter = DolphinAdapter(self.install)
-        seen = [SdlPad(index=0, name="Wireless Gamepad"),
-                SdlPad(index=2, name="Wireless Gamepad")]
-        with mock.patch("kinhan.emulators.dolphin.sdl.list_pads",
-                        return_value=seen), \
-                mock.patch("kinhan.emulators.dolphin.sdl.find_pad",
-                           side_effect=seen):
+        seen = [Sdl3Pad(index=0, name="Wireless Gamepad",
+                        vendor=0x057E, product=0x2009),
+                Sdl3Pad(index=2, name="Wireless Gamepad",
+                        vendor=0x057E, product=0x2009)]
+        with mock.patch("kinhan.emulators.dolphin.sdl3.list_pads",
+                        return_value=seen):
             adapter.write_pads(pads, bindings)
         text = self.cfg.read_text(encoding="utf-8")
         self.assertIn("Device = SDL/0/Wireless Gamepad", text)
         self.assertIn("Device = SDL/1/Wireless Gamepad", text)
         self.assertIn("Main Stick/Up = `Left Y+`", text)
         self.assertIn("D-Pad/Up = `Pad N`", text)
+        self.assertIn("Buttons/A = `Button E`", text)
+        self.assertIn("Buttons/Start = `Start`", text)
+        self.assertIn("Triggers/L = `Shoulder L`", text)
+        self.assertIn("Triggers/L-Analog = `Trigger L`", text)
 
     def test_dolphin_5_usa_dinput_y_avisa(self):
         adapter = DolphinAdapter(self.install)
@@ -140,8 +145,10 @@ class DolphinTests(Base):
     def test_dolphin_nuevo_usa_otros_nombres(self):
         (self.install / "Qt6Core.dll").write_bytes(b"")
         adapter = DolphinAdapter(self.install)
-        with mock.patch("kinhan.emulators.dolphin.sdl.find_pad",
-                        return_value=SdlPad(index=0, name="Wireless Gamepad")):
+        seen = [Sdl3Pad(index=0, name="Wireless Gamepad",
+                        vendor=0x057E, product=0x2009)]
+        with mock.patch("kinhan.emulators.dolphin.sdl3.list_pads",
+                        return_value=seen):
             adapter.write_pads([PAD], bindings_for())
         text = self.cfg.read_text(encoding="utf-8")
         self.assertIn("Device = SDL/0/Wireless Gamepad", text)
