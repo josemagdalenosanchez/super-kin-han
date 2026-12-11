@@ -198,8 +198,8 @@ def add_device_section(lines: list[str], device: dinput.DInputDevice
     out = list(lines)
     while out and not out[-1].strip():
         out.pop()
-    if out:
-        out.append("")
+    # Sin linea en blanco: LilyPad deja de leer el archivo en una linea vacia
+    # y el apartado nuevo se quedaba fuera (el jugador 2 sin mando).
     out.extend([
         f"[{section}]",
         f"Display Name={DINPUT_PREFIX}{device.name}",
@@ -209,6 +209,15 @@ def add_device_section(lines: list[str], device: dinput.DInputDevice
         "Type=3",
     ])
     return out, section
+
+
+def strip_blank_lines(lines: list[str]) -> list[str]:
+    """Quita las lineas vacias.
+
+    LilyPad escribe el archivo sin lineas vacias y su lectura se para en una.
+    Con una linea en blanco delante, el apartado de abajo no se leia.
+    """
+    return [line for line in lines if line.strip()]
 
 
 def parse_binding(line: str) -> list[str] | None:
@@ -469,6 +478,7 @@ class PCSX2Adapter(EmulatorAdapter):
         removed: list[str] = []
         if used:
             result, removed = strip_unused_pads(result, set(used))
+            result = strip_blank_lines(result)
         for item in removed:
             self.notes.append(
                 f"Quitado el mapeo de PlayStation de {item}: no es jugador 1 "

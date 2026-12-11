@@ -11,14 +11,15 @@ from .mame import MAMEAdapter
 from .pcsx2 import PCSX2Adapter
 from .ppsspp import PPSSPPAdapter
 from .retroarch import RetroArchAdapter
+from .rpcs3 import RPCS3Adapter
 from .supermodel import SupermodelAdapter
 from .xenia import XeniaAdapter
 from .yuzu import YuzuAdapter
 
 ADAPTERS: tuple[type[EmulatorAdapter], ...] = (
     RetroArchAdapter, MAMEAdapter, DolphinAdapter, DuckStationAdapter,
-    PPSSPPAdapter, PCSX2Adapter, SupermodelAdapter, FlycastAdapter,
-    YuzuAdapter, XeniaAdapter,
+    PPSSPPAdapter, PCSX2Adapter, RPCS3Adapter, SupermodelAdapter,
+    FlycastAdapter, YuzuAdapter, XeniaAdapter,
 )
 
 def mame_copies(arcade_root: Path) -> list[Path]:

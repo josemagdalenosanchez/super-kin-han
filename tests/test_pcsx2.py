@@ -225,6 +225,24 @@ class PCSX2Tests(unittest.TestCase):
         self.assertEqual(text.count("Display Name=DX Wireless Gamepad"), 2)
         self.assertTrue(any("creado" in n for n in adapter.notes))
 
+    def test_no_deja_linea_en_blanco_antes_del_apartado_nuevo(self):
+        """LilyPad deja de leer el archivo en una linea vacia.
+
+        Con una linea en blanco delante, el apartado del segundo mando no se
+        leia y el jugador 2 se quedaba sin mando.
+        """
+        gui = "EAC70420-9DFE-11EF-8002-444553540000"
+        modelo = "2009057E-0000-0000-0000-504944564944"
+        self.cfg.write_text(GUID_INI.format(gui=gui, pid=modelo),
+                            encoding="cp1252")
+        devices = [DInputDevice(0, "Wireless Gamepad", "Wireless Gamepad",
+                                0x057E, 0x2009, gui, modelo)]
+        adapter = PCSX2Adapter(self.install, devices=devices)
+        adapter.write_pads([PAD], {PAD.uid: pad_bindings(PAD, LEARNED)})
+        text = self.cfg.read_text(encoding="cp1252")
+        self.assertNotIn("\n\n", text)
+        self.assertIn("Type=3\nBinding 0=", text)
+
     def test_reutiliza_el_apartado_si_el_guid_cambia(self):
         """Al reconectar cambia el GUID: se corrige el apartado, no se duplica."""
         gui_viejo = "EAC70420-9DFE-11EF-8002-444553540000"

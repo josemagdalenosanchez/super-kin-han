@@ -3,9 +3,9 @@
 Programa para Windows que acompaña al disco HyperSpin + Rocket Launcher.
 Detecta los mandos y escribe su mapeo en cada emulador.
 
-Estado: **fases 0 a 6 hechas (2026-12-10).** Adaptadores: RetroArch, MAME
-(y sus copias), Dolphin, DuckStation, PPSSPP, PCSX2, Supermodel, Flycast,
-yuzu y Xenia. 123 pruebas automaticas.
+Estado: **fases 0 a 6 hechas (2026-12-11).** Adaptadores: RetroArch, MAME
+(y sus copias), Dolphin, DuckStation, PPSSPP, PCSX2, RPCS3, Supermodel,
+Flycast, yuzu y Xenia. 142 pruebas automaticas.
 
 ## Recapitulacion: que hay hecho
 
@@ -59,7 +59,8 @@ orden y "Mapear en todos los emuladores".
 | Dolphin | `User\Config\GCPadNew.ini` (secciones `[GCPad1..4]`) | listo. Usa el backend SDL (`Device = SDL/<numero>/<nombre>`), donde el numero cuenta los mandos que se llaman igual: asi dos mandos iguales no comparten jugador. Los nombres de boton y eje cambian entre Dolphin 5.0 y el nuevo; se eligen solos |
 | DuckStation | `settings.ini` (secciones `[Pad1..4]`) | listo. Usa el indice real de SDL del mando |
 | PPSSPP | `memstick\PSP\SYSTEM\controls.ini` | listo. Anade el mando sin borrar el teclado. `10-*` = mando generico, `20-*` = XInput. Incluye la palanca (`An.*`) |
-| PCSX2 | `inis\PAD.ini` | listo. LilyPad: `Binding N=uid, puerto, comando, ...`. Las dos palancas. El mando se reconoce por su `Instance ID` y, si PCSX2 no tiene apartado para el, se crea |
+| PCSX2 | `inis\PAD.ini` | listo. LilyPad: `Binding N=uid, puerto, comando, ...`. Las dos palancas. El mando se reconoce por su `Instance ID` y, si PCSX2 no tiene apartado para el, se crea. El archivo se escribe sin lineas en blanco: LilyPad deja de leer en una |
+| RPCS3 | `config\input_configs\global\Default.yml` (bloques `Player N Input`) | listo. Handler SDL y `Device = <nombre SDL> <numero>`; el numero cuenta los mandos que se llaman igual (1, 2...). Escribe los botones estandar y deja zonas muertas y LED |
 | Supermodel | `Config\Supermodel.ini` (seccion `[ Global ]`) | listo. Cambia solo las claves `Input...`; deja el teclado y el resto del archivo |
 | Flycast | `mappings\SDL_<mando>.cfg` | listo. Pregunta su nombre y sus botones a `SDL2.dll` |
 | yuzu | `user\config\qt-config.ini` (secciones `player_N`) | listo. Usa el GUID del mando y los botones de SDL |
@@ -167,7 +168,17 @@ Ese orden se aplica de tres formas, segun el emulador:
   permiso a Windows (UAC). No toca los servicios de Bluetooth.
 - **yuzu**: dos mandos iguales tienen el mismo GUID y no se pueden separar.
 - **PCSX2** ya no necesita abrirse con el mando conectado: la aplicacion crea
-  el apartado `[Device N]` que falte. Solo hace falta tener PCSX2 cerrado.
+  el apartado `[Device N]` que falte. Solo hace falta tener PCSX2 cerrado. El
+  apartado nuevo se escribe pegado al anterior, sin lineas en blanco: LilyPad
+  deja de leer el archivo en una linea vacia y el jugador 2 se quedaba sin
+  mando.
+- **RPCS3** numera los mandos por su nombre de SDL: dos mandos iguales son
+  `<nombre> 1` y `<nombre> 2`. El numero sale del orden de jugadores, no del
+  indice de Windows, porque SDL no siempre ve los dos mandos a la vez. Si SDL
+  no ve el mando en ese momento se usa el nombre que SDL da al modelo (por
+  ejemplo `Wireless Gamepad` de DirectInput pasa a `Nintendo Switch Pro
+  Controller`). Un mando que no este en esa lista se escribe con su nombre de
+  DirectInput y la ventana lo avisa.
 - **Project64, Demul, MESS, VisualBoyAdvance-M**: pendientes por lo explicado
   en la tabla. Los sistemas que van por ellos no reciben mapeo.
 
