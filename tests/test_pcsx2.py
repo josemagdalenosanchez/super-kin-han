@@ -225,6 +225,17 @@ class PCSX2Tests(unittest.TestCase):
         self.assertEqual(text.count("Display Name=DX Wireless Gamepad"), 2)
         self.assertTrue(any("creado" in n for n in adapter.notes))
 
+    def test_permite_botones_repetidos_entre_dos_mandos_iguales(self):
+        """Con Multiple Bindings=0, LilyPad borra el boton del otro puerto."""
+        adapter = PCSX2Adapter(self.install, devices=[])
+        adapter.write_pads([PAD], {PAD.uid: pad_bindings(PAD, LEARNED)})
+        text = self.cfg.read_text(encoding="utf-8")
+        self.assertIn("Multiple Bindings=1", text)
+        self.assertTrue(any("Multiple Bindings" in n for n in adapter.notes))
+        # La segunda pasada no cambia nada.
+        self.assertEqual(
+            adapter.write_pads([PAD], {PAD.uid: pad_bindings(PAD, LEARNED)}), [])
+
     def test_no_deja_linea_en_blanco_antes_del_apartado_nuevo(self):
         """LilyPad deja de leer el archivo en una linea vacia.
 

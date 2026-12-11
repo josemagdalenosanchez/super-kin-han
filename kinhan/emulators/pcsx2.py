@@ -211,6 +211,21 @@ def add_device_section(lines: list[str], device: dinput.DInputDevice
     return out, section
 
 
+def allow_multiple_bindings(lines: list[str]) -> tuple[list[str], bool]:
+    """Pone Multiple Bindings=1 en LilyPad.
+
+    Dos mandos iguales usan los mismos botones (mismo uid) en puertos
+    distintos. Con Multiple Bindings=0, si se mapea un boton en la ventana de
+    PCSX2, LilyPad borra ese mismo boton del otro puerto y el jugador 2 se
+    queda sin mando.
+    """
+    for line in lines:
+        key, _, value = line.partition("=")
+        if key.strip().lower() == "multiple bindings" and value.strip() == "1":
+            return lines, False
+    return set_key(lines, "General Settings", "Multiple Bindings", "1"), True
+
+
 def strip_blank_lines(lines: list[str]) -> list[str]:
     """Quita las lineas vacias.
 
@@ -477,6 +492,12 @@ class PCSX2Adapter(EmulatorAdapter):
         # reconocio ninguno, es un fallo de deteccion y no se toca nada.
         removed: list[str] = []
         if used:
+            result, changed = allow_multiple_bindings(result)
+            if changed:
+                self.notes.append(
+                    "Puesto Multiple Bindings=1 en LilyPad: con dos mandos "
+                    "iguales, mapear un boton en la ventana de PCSX2 le "
+                    "quitaba el boton al otro jugador.")
             result, removed = strip_unused_pads(result, set(used))
             result = strip_blank_lines(result)
         for item in removed:

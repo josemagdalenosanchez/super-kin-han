@@ -59,7 +59,8 @@ orden y "Mapear en todos los emuladores".
 | Dolphin | `User\Config\GCPadNew.ini` (secciones `[GCPad1..4]`) | listo. Usa el backend SDL (`Device = SDL/<numero>/<nombre>`), donde el numero cuenta los mandos que se llaman igual: asi dos mandos iguales no comparten jugador. Los nombres de boton y eje cambian entre Dolphin 5.0 y el nuevo; se eligen solos |
 | DuckStation | `settings.ini` (secciones `[Pad1..4]`) | listo. Usa el indice real de SDL del mando |
 | PPSSPP | `memstick\PSP\SYSTEM\controls.ini` | listo. Anade el mando sin borrar el teclado. `10-*` = mando generico, `20-*` = XInput. Incluye la palanca (`An.*`) |
-| PCSX2 | `inis\PAD.ini` | listo. LilyPad: `Binding N=uid, puerto, comando, ...`. Las dos palancas. El mando se reconoce por su `Instance ID` y, si PCSX2 no tiene apartado para el, se crea. El archivo se escribe sin lineas en blanco: LilyPad deja de leer en una |
+| PCSX2 2.x | `inis\PCSX2.ini` | listo. SDL: `[Pad1]` y `[Pad2]` con `Cross = SDL-0/FaceSouth`. Cada jugador usa su mando SDL, sin importar que los dos se llamen igual. Las dos palancas y los gatillos. Conserva `Deadzone`, `AxisScale` e `InvertL`. |
+| PCSX2 1.x | `inis\PAD.ini` | solo si la carpeta no tiene `PCSX2.ini`. LilyPad: `Binding N=uid, puerto, comando, ...`. El mando se reconoce por su `Instance ID` y, si falta, se crea el apartado. Esta version no separa dos mandos iguales por DirectInput: para eso hace falta PCSX2 2.x. |
 | RPCS3 | `config\input_configs\global\Default.yml` (bloques `Player N Input`) | listo. Handler SDL y `Device = <nombre SDL> <numero>`; el numero cuenta los mandos que se llaman igual (1, 2...). Escribe los botones estandar y deja zonas muertas y LED |
 | Supermodel | `Config\Supermodel.ini` (seccion `[ Global ]`) | listo. Cambia solo las claves `Input...`; deja el teclado y el resto del archivo |
 | Flycast | `mappings\SDL_<mando>.cfg` | listo. Pregunta su nombre y sus botones a `SDL2.dll` |
@@ -130,17 +131,15 @@ Ese orden se aplica de tres formas, segun el emulador:
 - En RetroArch escribe, con copia, el indice de cada jugador y su mapeo en
   `retroarch.cfg`. Hace falta porque RetroArch usa esas claves antes que el
   perfil del mando: si el archivo tenia un mapeo viejo, el perfil no se usaba.
-- En PCSX2 el mando toma el puerto de su sitio en la lista. Solo cambia el
-  mapeo DualShock 2; el teclado, los otros tipos de mando y el force feedback
-  se quedan igual.
-- En PCSX2 cada mando se reconoce por el `Instance ID` de DirectInput, no por
-  el nombre: los dos mandos de Switch se llaman igual. Si PCSX2 no tiene
-  apartado `[Device N]` para un mando (pasa cuando se conecta despues de
-  abrirlo), lo crea la aplicacion. Si un mando cambia de `Instance ID` al
-  reconectar, corrige el apartado en vez de crear otro. Los mandos que no son
-  jugador 1 ni 2 pierden su mapeo de DualShock 2: si no, moverian el puerto a
-  la vez que el mando bueno. Y no escribe nada si PCSX2 esta abierto, porque al
-  cerrar guardaria su propio archivo y perderia el mapeo.
+- En PCSX2 2.x el jugador 1 toma el primer mando de la lista y el jugador 2 el
+  segundo. Se escribe el mismo mapeo que el boton *Automatic Mapping* de
+  PCSX2: `Cross = SDL-0/FaceSouth`, `LUp = SDL-0/-LeftY`, y lo mismo con
+  `SDL-1` para el jugador 2. Los mandos se distinguen por su numero de SDL, no
+  por su nombre, asi que dos mandos iguales van cada uno a su jugador.
+- En PCSX2 1.x el mando toma el puerto de su sitio en la lista y se reconoce
+  por el `Instance ID` de DirectInput. Solo cambia el mapeo DualShock 2. Los
+  mandos que no son jugador 1 ni 2 pierden su mapeo para no mover el puerto a
+  la vez. Nunca escribe si PCSX2 esta abierto.
 - Escribe el perfil de cada mando en RetroArch:
   `autoconfig\<driver>\<mando>.cfg`, con copia de respaldo con fecha.
 - Un error en un emulador no para los demas: lo anota y sigue.
@@ -167,11 +166,11 @@ Ese orden se aplica de tres formas, segun el emulador:
   **Reiniciar mandos** apaga y enciende los dispositivos HID del mando; pide
   permiso a Windows (UAC). No toca los servicios de Bluetooth.
 - **yuzu**: dos mandos iguales tienen el mismo GUID y no se pueden separar.
-- **PCSX2** ya no necesita abrirse con el mando conectado: la aplicacion crea
-  el apartado `[Device N]` que falte. Solo hace falta tener PCSX2 cerrado. El
-  apartado nuevo se escribe pegado al anterior, sin lineas en blanco: LilyPad
-  deja de leer el archivo en una linea vacia y el jugador 2 se quedaba sin
-  mando.
+- **PCSX2 1.x y dos mandos iguales**: el plugin LilyPad de la 1.x no separa
+  dos mandos que se llaman igual por DirectInput; el jugador 2 se queda sin
+  mando aunque el archivo este bien. Por eso esta instalado PCSX2 2.x, que usa
+  SDL, igual que RPCS3. La aplicacion elige el formato segun la carpeta: si
+  existe `inis\PCSX2.ini` escribe el formato nuevo; si no, el viejo.
 - **RPCS3** numera los mandos por su nombre de SDL: dos mandos iguales son
   `<nombre> 1` y `<nombre> 2`. El numero sale del orden de jugadores, no del
   indice de Windows, porque SDL no siempre ve los dos mandos a la vez. Si SDL

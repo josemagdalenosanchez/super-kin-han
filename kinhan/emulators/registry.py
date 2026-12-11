@@ -9,6 +9,7 @@ from .duckstation import DuckStationAdapter
 from .flycast import FlycastAdapter
 from .mame import MAMEAdapter
 from .pcsx2 import PCSX2Adapter
+from .pcsx2qt import PCSX2QtAdapter, is_qt_install
 from .ppsspp import PPSSPPAdapter
 from .retroarch import RetroArchAdapter
 from .rpcs3 import RPCS3Adapter
@@ -18,9 +19,17 @@ from .yuzu import YuzuAdapter
 
 ADAPTERS: tuple[type[EmulatorAdapter], ...] = (
     RetroArchAdapter, MAMEAdapter, DolphinAdapter, DuckStationAdapter,
-    PPSSPPAdapter, PCSX2Adapter, RPCS3Adapter, SupermodelAdapter,
+    PPSSPPAdapter, RPCS3Adapter, SupermodelAdapter,
     FlycastAdapter, YuzuAdapter, XeniaAdapter,
 )
+
+
+def pcsx2_adapter(arcade_root: Path) -> EmulatorAdapter | None:
+    """PCSX2 2.x (SDL) o PCSX2 1.x (LilyPad), segun su configuracion."""
+    folder = PCSX2Adapter.locate(arcade_root)
+    if folder is None:
+        return None
+    return PCSX2QtAdapter(folder) if is_qt_install(folder) else PCSX2Adapter(folder)
 
 def mame_copies(arcade_root: Path) -> list[Path]:
     """Todas las copias de MAME que pueden cargar un ctrlr.
@@ -50,4 +59,7 @@ def find_installed(arcade_root: Path) -> list[tuple[EmulatorAdapter, Path]]:
             found.append((adapter(folder), folder))
     for folder in mame_copies(arcade_root):
         found.append((MAMEAdapter(folder), folder))
+    pcsx2 = pcsx2_adapter(arcade_root)
+    if pcsx2 is not None:
+        found.append((pcsx2, pcsx2.install_dir))
     return found
