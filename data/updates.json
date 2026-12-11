@@ -1,0 +1,8 @@
+{
+  "PPSSPP": {
+    "version": "2.0",
+    "url": "https://github.com/hrydgard/ppsspp/releases/download/v2.0/PPSSPP-v2.0-Windows-x64.zip",
+    "sha256": "85f948911ba7533d1fa4dc5aa03cdea137a74bb3311e0794979117181fc2dcf8",
+    "note": "Version oficial x64 de PPSSPP (v2.0). El modulo de Rocket Launcher se probo con v1.0.1-781: prueba un juego de PSP despues y, si falla, repon la copia."
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "PPSSPP": {
+    "version": "0.0.0",
+    "url": "https://ejemplo.invalid/PPSSPP_win.zip",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "note": "Ejemplo. Copia este archivo como data/updates.json y pon la version, la direccion y la huella de verdad."
+  }
+}

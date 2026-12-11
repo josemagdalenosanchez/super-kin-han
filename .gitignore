@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Herramientas del editor
+.freebuff/
+.cloud-attachments/
+
+# Configuracion local del programa (se crea sola)
+data/pad_order.json
+data/pad_profiles.json
+data/_kinhan_backup/
+
+# Informe que genera "kinhan discover"
+emuladores.encontrados.md
